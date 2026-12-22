@@ -14,13 +14,15 @@ concurrency:
 
 jobs:
   test:
-    name: Type-check and run E2E tests
+    name: Type-check, E2E tests and SonarQube
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -48,3 +50,9 @@ jobs:
           path: reports/cucumber-report.html
           if-no-files-found: warn
           retention-days: 14
+
+      - name: SonarQube Scan
+        if: always()
+        uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
