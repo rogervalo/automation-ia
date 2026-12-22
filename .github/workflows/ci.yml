@@ -1,58 +1,74 @@
+# Nombre que aparece en la pestaña "Actions" de tu repositorio en GitHub
 name: CI
 
+# Eventos que disparan este workflow:
 on:
-  push:
-  pull_request:
-  workflow_dispatch:
+  push:              # Se ejecuta automáticamente al hacer git push a cualquier rama
+  pull_request:      # Se ejecuta al abrir o actualizar un Pull Request
+  workflow_dispatch: # Habilita el botón verde "Run workflow" para ejecutarlo manualmente
 
+# Permisos mínimos de seguridad para el token temporal de GitHub (buena práctica)
 permissions:
-  contents: read
+  contents: read     # Solo permite leer el código del repositorio
 
+# Control de concurrencia para no gastar tiempo ni duplicar ejecuciones:
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }} # Agrupa ejecuciones por workflow y rama
+  cancel-in-progress: true # Si haces otro push rápido, cancela la ejecución anterior en curso
 
+# Definición de trabajos (jobs) que correrán en la nube de GitHub
 jobs:
   test:
-    name: Type-check, E2E tests and SonarQube
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: Type-check, E2E tests and SonarQube # Nombre visible del job en la interfaz
+    runs-on: ubuntu-latest                    # Máquina virtual Linux gratuita de GitHub
+    timeout-minutes: 15                       # Límite máximo de tiempo para evitar que se quede colgado
 
+    # Pasos secuenciales que se ejecutan dentro de la máquina virtual
     steps:
+      # 1. Descarga tu código fuente dentro del runner de GitHub
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # Descarga el historial completo de commits (obligatorio para que SonarQube detecte código nuevo)
 
+      # 2. Instala Node.js y guarda en caché las dependencias para acelerar futuras ejecuciones
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
+          node-version: 20 # Versión LTS de Node.js
+          cache: npm       # Reutiliza la caché de npm basada en tu package-lock.json
 
+      # 3. Instala las dependencias exactas definidas en package-lock.json (más rápido y estricto que npm install)
       - name: Install dependencies
         run: npm ci
 
+      # 4. Descarga únicamente el navegador Chromium y sus dependencias del sistema operativo para Playwright
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      # 5. Verifica que no existan errores de tipos en TypeScript antes de lanzar las pruebas
       - name: Type-check
         run: npx tsc --noEmit
 
+      # 6. Ejecuta tu suite de pruebas E2E de Cucumber + Playwright (el script "test" de tu package.json)
       - name: Run Cucumber E2E tests
         run: npm test
 
+      # 7. Guarda el reporte HTML de Cucumber como un archivo descargable en GitHub Actions
       - name: Upload Cucumber report
-        if: always()
+        if: always() # Se ejecuta siempre, incluso si el paso anterior (npm test) falló
         uses: actions/upload-artifact@v4
         with:
-          name: cucumber-report
-          path: reports/cucumber-report.html
-          if-no-files-found: warn
-          retention-days: 14
+          name: cucumber-report               # Nombre con el que aparecerá para descargar en el resumen del run
+          path: reports/cucumber-report.html  # Ruta donde Cucumber genera el reporte
+          if-no-files-found: warn             # Muestra una advertencia en lugar de fallar si no encuentra el archivo
+          retention-days: 14                  # Días que GitHub conserva el reporte antes de borrarlo automáticamente
 
+      # 8. Envía el análisis estático de calidad y seguridad de tu código a SonarQube Cloud
       - name: SonarQube Scan
-        if: always()
+        if: always() # Analiza tu código siempre, aunque alguna prueba E2E haya fallado
         uses: SonarSource/sonarqube-scan-action@v7
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }} # Toma el token secreto que guardaste en Settings > Secrets
+        with:
+          args: -Dsonar.qualitygate.wait=true     # Espera el veredicto de SonarQube y falla el workflow si no pasa el Quality Gate
