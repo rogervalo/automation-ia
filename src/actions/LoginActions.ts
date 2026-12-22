@@ -7,10 +7,7 @@ import { LoginPO } from '../pages/LoginPO';
  * Orquesta acciones sobre LoginPO mediante BaseActions y getters del PO.
  */
 export class LoginActions extends BaseActions {
-  private readonly lo
-  
-
-  inPO: LoginPO;
+  private readonly loginPO: LoginPO;
 
   constructor(page: Page) {
     super(page);
