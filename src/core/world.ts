@@ -1,18 +1,22 @@
 import { setWorldConstructor, World, IWorldOptions } from '@cucumber/cucumber';
 import { Browser, BrowserContext, Page } from '@playwright/test';
-import { LoginActions } from '../actions/LoginActions';
+import { LiverpoolActions } from '../actions/LiverpoolActions';
+import { Product } from '../types/Product';
 
 /**
- * Capa 3: Core - CustomWorld
- * Contexto Cucumber extendido para administrar el ciclo de vida de Playwright y acciones compartidas.
+ * Contexto aislado por escenario. Cucumber crea una instancia nueva de este World
+ * para cada escenario, por lo que estos datos no se comparten entre pruebas.
  */
 export class CustomWorld extends World {
-  browser?: Browser;
-  context?: BrowserContext;
-  page?: Page;
-  loginActions!: LoginActions;
+  public browser?: Browser;
+  public context?: BrowserContext;
+  public page?: Page;
+  public liverpoolActions!: LiverpoolActions;
+  public products: Product[] = [];
+  public selectedProduct?: Product;
+  public cartCountBeforeAdd?: number;
 
-  constructor(options: IWorldOptions) {
+  public constructor(options: IWorldOptions) {
     super(options);
   }
 }

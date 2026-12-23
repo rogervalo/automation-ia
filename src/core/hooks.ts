@@ -1,39 +1,49 @@
 import { Before, After, Status, setDefaultTimeout } from '@cucumber/cucumber';
 import { chromium } from '@playwright/test';
 import { CustomWorld } from './world';
-import { LoginActions } from '../actions/LoginActions';
+import { LiverpoolActions } from '../actions/LiverpoolActions';
 
 setDefaultTimeout(60 * 1000);
 
-// $env:HEADLESS="false"; npm test
+//HEADLESS=false npm test
+/** Inicializa recursos de navegador separados para cada escenario Cucumber. */
 Before(async function (this: CustomWorld) {
   const isHeadless = process.env.HEADLESS !== 'false';
   this.browser = await chromium.launch({
     headless: isHeadless,
-    args: ['--start-maximized'], // Inicia la ventana del navegador maximizada
+    args: ['--start-maximized'],
   });
   this.context = await this.browser.newContext({
-    viewport: null, // Permite que el contenido use todo el ancho y alto de la ventana
+    viewport: { width: 1440, height: 1000 },
   });
   this.page = await this.context.newPage();
-  this.loginActions = new LoginActions(this.page);
+  this.liverpoolActions = new LiverpoolActions(this.page);
 });
 
+/** Adjunta evidencia ante fallos y cierra todos los recursos aunque falle la captura. */
 After(async function (this: CustomWorld, scenario) {
   try {
     if (scenario.result?.status === Status.FAILED && this.page) {
       const screenshot = await this.page.screenshot({ fullPage: true });
       this.attach(screenshot, 'image/png');
     }
+  } catch (error) {
+    throw new Error('No se pudo capturar o adjuntar la evidencia del escenario.', {
+      cause: error,
+    });
   } finally {
-    if (this.page) {
-      await this.page.close().catch(() => {});
-    }
-    if (this.context) {
-      await this.context.close().catch(() => {});
-    }
-    if (this.browser) {
-      await this.browser.close().catch(() => {});
+    try {
+      if (this.browser) {
+        await this.browser.close();
+      } else if (this.context) {
+        await this.context.close();
+      } else if (this.page) {
+        await this.page.close();
+      }
+    } catch (error) {
+      throw new Error('No se pudieron cerrar los recursos de Playwright.', {
+        cause: error,
+      });
     }
   }
 });
